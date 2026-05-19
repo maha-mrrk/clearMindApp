@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">clearmindapp</string>
+    <string name="title_activity_main">clearmindapp</string>
+    <string name="package_name">com.ClearMind.app</string>
+    <string name="custom_url_scheme">com.ClearMind.app</string>
+</resources>

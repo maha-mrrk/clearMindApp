@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ClearMind</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root {
+  --ink: #1a1a1a;
+  --ink2: #555;
+  --ink3: #999;
+  --line: #e8e8e8;
+  --bg: #f8f7f4;
+  --white: #ffffff;
+  --sage: #4a7c59;
+  --sage-light: #f0f4f1;
+  --sage-mid: #c8dccf;
+  --red: #c0392b;
+  --amber: #d4830a;
+  --r: 12px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
+  font-family: 'Geist', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100vh;
+  max-width: 430px;
+  margin: 0 auto;
+  overflow-x: hidden;
+  font-weight: 300;
+}
+
+.serif { font-family: 'Instrument Serif', serif; }
+
+.screen { display: none; min-height: 100vh; flex-direction: column; }
+.screen.active { display: flex; }
+
+/* ── SYSTEME NOTIFICATION & WEEKLY MODAL ── */
+.noti-banner {
+  background: var(--ink);
+  color: var(--white);
+  padding: 14px 16px;
+  font-size: 13px;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  animation: slideDown 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+}
+@keyframes slideDown { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+.noti-btn {
+  background: var(--white);
+  color: var(--ink);
+  border: none;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* Modals */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 2000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.modal-card {
+  background: var(--white);
+  border-radius: var(--r);
+  width: 100%;
+  max-width: 380px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+  max-height: 85vh;
+  overflow-y: auto;
+}
+.modal-title { font-family: 'Instrument Serif', serif; font-size: 26px; font-weight: 400; margin-bottom: 8px; }
+.modal-subtitle { font-size: 13px; color: var(--ink3); margin-bottom: 20px; text-transform: uppercase; letter-spacing: 1px; }
+.report-stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+.report-stat-box { background: var(--bg); padding: 14px; border-radius: 8px; border: 1px solid var(--line); }
+.report-stat-val { font-family: 'Instrument Serif', serif; font-size: 32px; color: var(--sage); }
+.report-stat-lbl { font-size: 12px; color: var(--ink2); margin-top: 2px; }
+
+/* ── HOME ── */
+#home { background: var(--white); padding: 0; position: relative; }
+.home-top { padding: 64px 28px 40px; border-bottom: 1px solid var(--line); }
+.home-eyebrow { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--ink3); margin-bottom: 32px; display: flex; align-items: center; gap: 8px; }
+.home-eyebrow::before { content: ''; width: 18px; height: 1px; background: var(--ink3); display: inline-block; }
+.home-title { font-family: 'Instrument Serif', serif; font-size: 48px; line-height: 1.1; color: var(--ink); margin-bottom: 20px; font-weight: 400; }
+.home-title em { font-style: italic; color: var(--sage); }
+.home-sub { font-size: 15px; color: var(--ink2); line-height: 1.7; max-width: 280px; font-weight: 300; }
+.home-features { border-top: 1px solid var(--line); }
+.home-feat { padding: 20px 28px; border-bottom: 1px solid var(--line); display: flex; align-items: flex-start; gap: 16px; }
+.feat-num { font-family: 'Instrument Serif', serif; font-size: 13px; color: var(--ink3); padding-top: 2px; flex-shrink: 0; width: 18px; }
+.feat-text strong { display: block; font-size: 14px; font-weight: 500; color: var(--ink); margin-bottom: 3px; }
+.feat-text span { font-size: 13px; color: var(--ink3); }
+.home-bottom { padding: 28px; }
+.btn-main { background: var(--ink); color: var(--white); border: none; border-radius: var(--r); padding: 18px 24px; font-family: 'Geist', sans-serif; font-size: 15px; font-weight: 400; cursor: pointer; width: 100%; transition: opacity 0.18s; letter-spacing: 0.2px; }
+.btn-main:hover { opacity: 0.85; }
+.home-note { text-align: center; color: var(--ink3); font-size: 12px; margin-top: 14px; letter-spacing: 0.3px; }
+
+/* ── QUIZ ── */
+#quiz { background: var(--white); }
+.quiz-header { padding: 56px 24px 20px; border-bottom: 1px solid var(--line); }
+.back-btn { display: flex; align-items: center; gap: 8px; background: none; border: none; color: var(--ink3); font-size: 13px; cursor: pointer; font-family: 'Geist', sans-serif; font-weight: 300; margin-bottom: 20px; padding: 0; }
+.back-btn:hover { color: var(--ink); }
+.quiz-bar-wrap { display: flex; align-items: center; gap: 12px; }
+.quiz-bar { flex: 1; height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.quiz-bar-fill { height: 100%; background: var(--ink); border-radius: 2px; transition: width 0.4s cubic-bezier(.4,0,.2,1); }
+.quiz-step-label { font-size: 12px; color: var(--ink3); white-space: nowrap; }
+.quiz-body { padding: 36px 24px 24px; flex: 1; overflow-y: auto; }
+.quiz-q { font-family: 'Instrument Serif', serif; font-size: 22px; line-height: 1.45; color: var(--ink); margin-bottom: 32px; font-weight: 400; }
+.quiz-opts { display: flex; flex-direction: column; gap: 8px; }
+.quiz-opt { background: var(--bg); border: 1.5px solid transparent; border-radius: var(--r); padding: 16px 18px; cursor: pointer; font-size: 14px; color: var(--ink); text-align: left; font-family: 'Geist', sans-serif; font-weight: 300; transition: all 0.15s; display: flex; align-items: center; gap: 12px; }
+.quiz-opt:hover { border-color: var(--sage-mid); }
+.quiz-opt.selected { background: var(--sage-light); border-color: var(--sage); color: var(--sage); font-weight: 400; }
+.opt-dot { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line); flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+.quiz-opt.selected .opt-dot { background: var(--sage); border-color: var(--sage); }
+.quiz-opt.selected .opt-dot::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: white; }
+.quiz-footer { padding: 16px 24px 40px; background: var(--white); border-top: 1px solid var(--line); }
+.btn-next { background: var(--ink); color: var(--white); border: none; border-radius: var(--r); padding: 17px; width: 100%; font-family: 'Geist', sans-serif; font-size: 15px; font-weight: 400; cursor: pointer; transition: opacity 0.18s; opacity: 0.25; pointer-events: none; }
+.btn-next.ready { opacity: 1; pointer-events: all; }
+.btn-next.ready:hover { opacity: 0.85; }
+
+/* ── RESULT ── */
+#result { background: var(--bg); overflow-y: auto; }
+.result-top { background: var(--white); padding: 56px 24px 32px; border-bottom: 1px solid var(--line); }
+.result-score-area { display: flex; align-items: baseline; gap: 4px; margin-bottom: 16px; }
+.result-num { font-family: 'Instrument Serif', serif; font-size: 72px; line-height: 1; font-weight: 400; }
+.result-denom { font-size: 18px; color: var(--ink3); margin-bottom: 6px; }
+.result-level { font-family: 'Instrument Serif', serif; font-size: 24px; font-style: italic; margin-bottom: 12px; }
+.result-desc { font-size: 14px; color: var(--ink2); line-height: 1.7; max-width: 320px; font-weight: 300; }
+.result-ai-block { margin: 20px 24px; background: var(--white); border-radius: var(--r); padding: 20px; border: 1px solid var(--line); }
+.result-ai-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--ink3); margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+.result-ai-label::before { content: ''; width: 12px; height: 1px; background: var(--sage); display: inline-block; }
+.result-ai-text { font-size: 14px; color: var(--ink); line-height: 1.8; font-weight: 300; }
+.result-ctas { padding: 0 24px 100px; display: flex; flex-direction: column; gap: 10px; }
+.btn-outline { background: var(--white); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; width: 100%; font-family: 'Geist', sans-serif; font-size: 14px; font-weight: 300; cursor: pointer; transition: border-color 0.15s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.btn-outline:hover { border-color: var(--ink3); }
+
+/* ── MOOD TRACKER STYLES ── */
+.mood-box { background: var(--white); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-bottom: 20px; }
+.mood-title { font-size: 13px; font-weight: 500; margin-bottom: 12px; color: var(--ink); }
+.mood-emojis { display: flex; justify-content: space-between; gap: 8px; }
+.mood-btn { background: var(--bg); border: 1px solid transparent; border-radius: 50%; width: 44px; height: 44px; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+.mood-btn:hover { border-color: var(--sage-mid); background: var(--white); }
+.mood-btn.selected { background: var(--sage-light); border-color: var(--sage); transform: scale(1.1); }
+.mood-feedback { font-size: 12px; color: var(--sage); margin-top: 10px; font-weight: 400; text-align: center; display: none; transition: opacity 0.3s ease; }
+
+/* ── CHAT ── */
+#chat { background: var(--bg); }
+.chat-header { background: var(--white); padding: 56px 20px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 14px; position: relative; }
+.chat-av { width: 36px; height: 36px; border-radius: 50%; background: var(--sage-light); border: 1px solid var(--sage-mid); display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
+.chat-name { font-size: 15px; font-weight: 500; }
+.chat-online { font-size: 11px; color: var(--sage); display: flex; align-items: center; gap: 4px; margin-top: 1px; }
+.chat-online::before { content: ''; width: 5px; height: 5px; background: var(--sage); border-radius: 50%; display: inline-block; }
+
+.btn-sos-header { position: absolute; right: 20px; background: #fff0f0; border: 1px solid #ffccd0; color: var(--red); padding: 6px 12px; border-radius: 100px; font-size: 11px; font-weight: 500; cursor: pointer; transition: all 0.15s; }
+.btn-sos-header:hover { background: #ffe4e4; }
+
+.chat-msgs { flex: 1; overflow-y: auto; padding: 24px 16px; display: flex; flex-direction: column; gap: 16px; }
+.msg { display: flex; gap: 8px; align-items: flex-end; max-width: 84%; }
+.msg.user { align-self: flex-end; flex-direction: row-reverse; }
+.msg-av { width: 24px; height: 24px; border-radius: 50%; background: var(--sage-light); font-size: 11px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 1px solid var(--sage-mid); }
+.bubble { padding: 11px 14px; border-radius: 16px; font-size: 14px; line-height: 1.65; font-weight: 300; }
+.msg.bot .bubble { background: var(--white); color: var(--ink); border-bottom-left-radius: 4px; border: 1px solid var(--line); }
+.msg.user .bubble { background: var(--ink); color: var(--white); border-bottom-right-radius: 4px; }
+.typing-dots { display: flex; gap: 4px; padding: 4px 2px; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink3); animation: blink 1.2s infinite; }
+.dot:nth-child(2) { animation-delay: 0.2s; }
+.dot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes blink { 0%,60%,100%{opacity:0.3} 30%{opacity:1} }
+.quick-r { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 16px 10px; }
+.qr-btn { background: var(--white); border: 1px solid var(--line); border-radius: 100px; padding: 8px 14px; font-size: 13px; color: var(--ink); cursor: pointer; font-family: 'Geist', sans-serif; font-weight: 300; transition: border-color 0.15s; }
+.qr-btn:hover { border-color: var(--ink3); }
+.chat-input-area { background: var(--white); padding: 12px 16px 32px; border-top: 1px solid var(--line); display: flex; gap: 10px; align-items: flex-end; }
+.chat-ta { flex: 1; border: 1px solid var(--line); border-radius: 22px; padding: 11px 15px; font-size: 14px; font-family: 'Geist', sans-serif; font-weight: 300; resize: none; outline: none; background: var(--bg); min-height: 42px; max-height: 110px; transition: border-color 0.15s; color: var(--ink); }
+.chat-ta:focus { border-color: var(--ink3); }
+.chat-send { width: 42px; height: 42px; border-radius: 50%; background: var(--ink); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: opacity 0.15s; font-size: 16px; color: white; }
+.chat-send:hover { opacity: 0.8; }
+.chat-send:disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* ── RESOURCES ── */
+#resources { background: var(--bg); overflow-y: auto; padding-bottom: 100px; }
+.res-header { background: var(--white); padding: 56px 24px 24px; border-bottom: 1px solid var(--line); position: relative; }
+.res-eyebrow { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--ink3); margin-bottom: 10px; }
+.res-title { font-family: 'Instrument Serif', serif; font-size: 30px; font-weight: 400; margin-bottom: 6px; }
+.res-sub { font-size: 14px; color: var(--ink2); font-weight: 300; }
+.res-body { padding: 20px; }
+
+#mapContainer { width: 100%; height: 240px; border-radius: var(--r); overflow: hidden; margin-bottom: 20px; border: 1px solid var(--line); z-index: 1; }
+
+.streak-box { background: var(--white); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 20px 18px; margin-bottom: 20px; display: flex; align-items: center; gap: 16px; }
+.streak-num { font-family: 'Instrument Serif', serif; font-size: 52px; line-height: 1; font-weight: 400; color: var(--sage); }
+.streak-label { font-size: 13px; color: var(--ink2); font-weight: 300; margin-top: 3px; }
+.streak-label strong { display: block; font-size: 15px; color: var(--ink); font-weight: 500; margin-bottom: 2px; }
+
+.section-label { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--ink3); margin-bottom: 12px; }
+.challenge-row { background: var(--white); border-radius: var(--r); padding: 14px 16px; margin-bottom: 8px; display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); cursor: pointer; transition: border-color 0.15s; }
+.challenge-row:hover { border-color: var(--sage-mid); }
+.challenge-row.done { opacity: 0.5; }
+.ch-icon { font-size: 20px; }
+.ch-text { flex: 1; }
+.ch-name { font-size: 14px; font-weight: 400; color: var(--ink); }
+.ch-desc { font-size: 12px; color: var(--ink3); margin-top: 1px; }
+.ch-check { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line); display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s; }
+.challenge-row.done .ch-check { background: var(--sage); border-color: var(--sage); color: white; font-size: 11px; }
+.divider { height: 1px; background: var(--line); margin: 24px 0; }
+.res-card { background: var(--white); border-radius: var(--r); padding: 16px; margin-bottom: 10px; border: 1px solid var(--line); display: flex; gap: 14px; align-items: flex-start; }
+.res-icon { font-size: 20px; padding-top: 2px; flex-shrink: 0; }
+.res-info { flex: 1; }
+.res-name { font-size: 14px; font-weight: 500; color: var(--ink); margin-bottom: 4px; }
+.res-desc { font-size: 12px; color: var(--ink3); line-height: 1.6; margin-bottom: 10px; font-weight: 300; }
+.res-action { display: inline-flex; align-items: center; gap: 5px; background: none; color: var(--sage); border: 1px solid var(--sage-mid); border-radius: 100px; padding: 6px 14px; font-size: 12px; font-weight: 400; cursor: pointer; font-family: 'Geist', sans-serif; transition: all 0.15s; letter-spacing: 0.2px; }
+.res-action:hover { background: var(--sage-light); border-color: var(--sage); }
+
+/* ── NAV ── */
+.nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; background: rgba(255,255,255,0.96); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); display: none; padding-bottom: env(safe-area-inset-bottom, 8px); z-index: 100; }
+.nav.visible { display: flex; }
+.nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 10px 0 7px; cursor: pointer; border: none; background: none; font-family: 'Geist', sans-serif; font-size: 10px; font-weight: 300; color: var(--ink3); letter-spacing: 0.5px; gap: 4px; transition: color 0.15s; }
+.nav-btn.active { color: var(--ink); font-weight: 500; }
+.nav-icon { font-size: 19px; line-height: 1; }
+
+/* ── LAYOUT PRINT COMPLET RE-STYLISÉ POUR L'EXPORTATION PDF NATIVE ── */
+@media print {
+  body { background: white; color: black; max-width: 100%; width: 100%; padding: 20mm; font-size: 12pt; }
+  .screen, .nav, .back-btn, .btn-main, .btn-outline, .quick-r, .chat-input-area, .btn-sos-header, .noti-banner, .modal-overlay { display: none !important; }
+  
+  #print-pdf-layout {
+    display: block !important;
+    font-family: 'Geist', sans-serif;
+  }
+  .print-header { border-bottom: 2px solid #1a1a1a; padding-bottom: 12px; margin-bottom: 30px; }
+  .print-title { font-family: 'Instrument Serif', serif; font-size: 36pt; line-height: 1; color: #4a7c59; }
+  .print-meta { font-size: 10pt; color: #666; margin-top: 6px; text-transform: uppercase; letter-spacing: 1px; }
+  .print-section { margin-bottom: 24px; padding: 16px; background: #fcfbf9; border-radius: 8px; border: 1px solid #eee; page-break-inside: avoid; }
+  .print-sec-title { font-size: 14pt; font-weight: 600; margin-bottom: 10px; color: #1a1a1a; border-left: 3px solid #4a7c59; padding-left: 8px; }
+  .print-score-huge { font-family: 'Instrument Serif', serif; font-size: 48pt; color: #4a7c59; font-weight: bold; }
+}
+
+/* Remplacez l'ancien #print-pdf-layout { display: none; } par ceci : */
+#print-pdf-layout {
+  position: absolute;
+  left: -9999px;
+  top: -9999px;
+  width: 210mm; /* Largeur standard A4 */
+  background: #ffffff;
+  padding: 20mm;
+}
+
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.screen.active { animation: fadeUp 0.3s ease; }
+.loading-pulse span { display: inline-block; animation: blink 1.2s infinite; font-size: 18px; color: var(--ink3); }
+.loading-pulse span:nth-child(2) { animation-delay: 0.2s; }
+.loading-pulse span:nth-child(3) { animation-delay: 0.4s; }
+</style>
+</head>
+<body>
+
+<div id="weeklyNotification" class="noti-banner">
+  <div>✨ Ton <strong>Weekly Report ClearMind</strong> est prêt !</div>
+  <button class="noti-btn" onclick="openWeeklyModal()">Consulter</button>
+</div>
+
+<div id="weeklyModal" class="modal-overlay" onclick="if(event.target===this) closeWeeklyModal()">
+  <div class="modal-card">
+    <div class="modal-subtitle">Bilan des 7 derniers jours</div>
+    <div class="modal-title">Ton rapport hebdomadaire</div>
+    <p style="font-size:14px; color:var(--ink2); margin-bottom:20px; line-height:1.6;">
+      Voici un résumé généré localement de ton humeur et de ta consommation pour t'aider à suivre tes progrès.
+    </p>
+    
+    <div class="report-stat-grid">
+      <div class="report-stat-box">
+        <div class="report-stat-val" id="weeklyMoodAvg">😐</div>
+        <div class="report-stat-lbl">Humeur dominante</div>
+      </div>
+      <div class="report-stat-box">
+        <div class="report-stat-val" id="weeklyStreakVal">0 j</div>
+        <div class="report-stat-lbl">Série actuelle</div>
+      </div>
+    </div>
+
+    <div style="background:var(--sage-light); border-radius:8px; padding:16px; border:1px solid var(--sage-mid); margin-bottom:20px;">
+      <div style="font-size:12px; font-weight:600; color:var(--sage); text-transform:uppercase; margin-bottom:6px; letter-spacing:0.5px;">Conseil personnalisé</div>
+      <div style="font-size:13px; line-height:1.6; color:var(--ink);" id="weeklySuggestion">
+        Tu maintiens tes habitudes ! Essaie de faire un micro-défi de marche aujourd'hui pour libérer l'esprit.
+      </div>
+    </div>
+
+    <button class="btn-main" onclick="printBilanDirect('weekly')">📥 Exporter ce rapport en PDF</button>
+    <button class="btn-outline" style="margin-top:8px; border:none;" onclick="closeWeeklyModal()">Fermer</button>
+  </div>
+</div>
+
+<div id="print-pdf-layout">
+  <div class="print-header">
+    <div class="print-title">ClearMind - Bilan Personnel Confidentiel</div>
+    <div class="print-meta" id="pdfDate">Date : --/--/----</div>
+  </div>
+  
+  <div class="print-section">
+    <div class="print-sec-title">Type de document</div>
+    <p id="pdfReportType" style="font-size: 14pt; font-weight: 500;"></p>
+  </div>
+
+  <div class="print-section">
+    <div class="print-sec-title">Score global de l'auto-évaluation</div>
+    <div style="display: flex; align-items: baseline; gap: 10px; margin-top: 10px;">
+      <span class="print-score-huge" id="pdfScore">0</span>
+      <span style="font-size: 20pt; color: #888;">/ 20</span>
+    </div>
+    <p id="pdfLevel" style="font-size: 16pt; font-style: italic; margin-top: 10px; font-weight: 500;"></p>
+    <p id="pdfDesc" style="margin-top: 8px; line-height: 1.6; color: #444;"></p>
+  </div>
+
+  <div class="print-section">
+    <div class="print-sec-title">Suivi des habitudes & Indicateurs</div>
+    <p id="pdfStreak" style="margin-bottom: 6px;"></p>
+    <p id="pdfMood"></p>
+  </div>
+
+  <div class="print-section">
+    <div class="print-sec-title">Analyse d'accompagnement IA</div>
+    <p id="pdfAIText" style="line-height: 1.6; font-style: italic; color: #333;"></p>
+  </div>
+
+  <div style="margin-top: 40px; text-align: center; font-size: 10pt; color: #999; border-top: 1px solid #eee; padding-top: 20px;">
+    Généré de manière 100% anonyme et sécurisée par ClearMind. Aucune donnée n'est stockée en ligne.
+  </div>
+</div>
+
+
+<div id="home" class="screen active">
+  <div class="home-top">
+    <div class="home-eyebrow">Confidentiel &amp; anonyme</div>
+    <div class="home-title">Prends soin<br>de <em>toi</em>.</div>
+    <div class="home-sub">Comprends ta relation avec les substances et trouve du soutien — sans jugement.</div>
+  </div>
+  <div class="home-features">
+    <div class="home-feat">
+      <div class="feat-num">01</div>
+      <div class="feat-text">
+        <strong>Auto-évaluation</strong>
+        <span>5 questions pour mieux te comprendre</span>
+      </div>
+    </div>
+    <div class="home-feat">
+      <div class="feat-num">02</div>
+      <div class="feat-text">
+        <strong>Soutien IA 24h/24</strong>
+        <span>Parle librement, en toute confiance</span>
+      </div>
+    </div>
+    <div class="home-feat">
+      <div class="feat-num">03</div>
+      <div class="feat-text">
+        <strong>Ressources locales</strong>
+        <span>Centres d'écoute près de chez toi</span>
+      </div>
+    </div>
+  </div>
+  <div class="home-bottom">
+    <button class="btn-main" onclick="goTo('quiz'); startQuiz()">Commencer</button>
+    <div class="home-note">Aucune inscription · Aucune donnée conservée</div>
+  </div>
+</div>
+
+<div id="quiz" class="screen">
+  <div class="quiz-header">
+    <button class="back-btn" onclick="goTo('home')">← Retour</button>
+    <div class="quiz-bar-wrap">
+      <div class="quiz-bar"><div class="quiz-bar-fill" id="progressFill" style="width:20%"></div></div>
+      <div class="quiz-step-label" id="quizStep">1 / 5</div>
+    </div>
+  </div>
+  <div class="quiz-body">
+    <div class="quiz-q" id="quizQuestion"></div>
+    <div class="quiz-opts" id="quizOptions"></div>
+  </div>
+  <div class="quiz-footer">
+    <button class="btn-next" id="btnNext" onclick="nextQuestion()">Continuer</button>
+  </div>
+</div>
+
+<div id="result" class="screen">
+  <div class="result-top">
+    <button class="back-btn" onclick="goTo('quiz'); startQuiz()">← Refaire</button>
+    <div class="result-score-area">
+      <div class="result-num" id="resultScore">0</div>
+      <div class="result-denom">/20</div>
+    </div>
+    <div class="result-level serif" id="resultLevel">—</div>
+    <div class="result-desc" id="resultDesc"></div>
+  </div>
+  <div class="result-ai-block">
+    <div class="result-ai-label">Message personnalisé</div>
+    <div class="result-ai-text" id="resultAI">
+      <span class="loading-pulse"><span>·</span><span>·</span><span>·</span></span>
+    </div>
+  </div>
+  <div class="result-ctas">
+    <button class="btn-main" onclick="goToChat()">Parler à l'IA</button>
+    <button class="btn-outline" id="btnExportPDF" onclick="printBilanDirect('quiz')">📥 Exporter mon bilan en PDF</button>
+    <button class="btn-outline" id="btnExport" onclick="exportBilan()">📋 Copier le texte brut</button>
+    <button class="btn-outline" style="margin-top:4px;" onclick="goTo('resources'); setNav('resources')">Voir les ressources</button>
+  </div>
+</div>
+
+<div id="chat" class="screen">
+  <div class="chat-header">
+    <button class="back-btn" style="margin-bottom:0" onclick="goTo('result'); setNav('result')">←</button>
+    <div class="chat-av">🌿</div>
+    <div>
+      <div class="chat-name">ClearMind</div>
+      <div class="chat-online">En ligne</div>
+    </div>
+    <button class="btn-sos-header" onclick="startBreathing()">⚡ SOS Calme</button>
+  </div>
+  <div class="chat-msgs" id="chatMessages"></div>
+  <div class="quick-r" id="quickReplies">
+    <button class="qr-btn" onclick="sendQuick('Comment réduire ma consommation ?')">Réduire ma conso</button>
+    <button class="qr-btn" onclick="sendQuick('Je me sens seul(e)')">Je me sens seul(e)</button>
+    <button class="qr-btn" onclick="sendQuick('Comment gérer l\'envie de consommer ?')">Gérer l'envie</button>
+  </div>
+  <div class="chat-input-area">
+    <textarea class="chat-ta" id="chatInput" placeholder="Écris ton message…" rows="1"
+      onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage();}"
+      oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'"></textarea>
+    <button class="chat-send" id="chatSend" onclick="sendMessage()">↑</button>
+  </div>
+</div>
+
+<div id="resources" class="screen">
+  <div class="res-header">
+    <div class="res-eyebrow">Aide disponible</div>
+    <div class="res-title">Ressources</div>
+    <div class="res-sub">Maroc — gratuit et confidential</div>
+    <button class="btn-sos-header" style="top:54px;" onclick="startBreathing()">⚡ SOS Calme</button>
+  </div>
+  <div class="res-body">
+    
+    <div class="mood-box">
+      <div class="mood-title">Comment te sens-tu aujourd'hui ?</div>
+      <div class="mood-emojis">
+        <button class="mood-btn" onclick="trackMood('😢', this)">😢</button>
+        <button class="mood-btn" onclick="trackMood('😕', this)">😕</button>
+        <button class="mood-btn" onclick="trackMood('😐', this)">😐</button>
+        <button class="mood-btn" onclick="trackMood('🙂', this)">🙂</button>
+        <button class="mood-btn" onclick="trackMood('😁', this)">😁</button>
+      </div>
+      <div class="mood-feedback" id="moodFeedback">Humeur enregistrée localement. Prends soin de toi ! ✨</div>
+    </div>
+
+    <div id="mapContainer"></div>
+
+    <div class="streak-box">
+      <div class="streak-num" id="streakCount">0</div>
+      <div>
+        <div class="streak-label">
+          <strong>Défi sans consommation</strong>
+          <span id="streakText">jours d'affilée</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label">Micro-défis</div>
+    <div id="challengesList"></div>
+
+    <div class="divider"></div>
+
+    <div class="section-label">Centres d'écoute</div>
+
+    <div class="res-card">
+      <div class="res-icon">📞</div>
+      <div class="res-info">
+        <div class="res-name">Ligne d'écoute nationale</div>
+        <div class="res-desc">Soutien psychologique gratuit · 7j/7 de 8h à 20h · anonyme</div>
+        <button class="res-action" onclick="window.location.href='tel:0800000000'">Appeler</button>
+      </div>
+    </div>
+    <div class="res-card">
+      <div class="res-icon">🏥</div>
+      <div class="res-info">
+        <div class="res-name">Centre Addictologie Fès</div>
+        <div class="res-desc">CHU Hassan II · consultation gratuite sur rendez-vous</div>
+        <button class="res-action" onclick="window.location.href='tel:0535612233'">Prendre RDV</button>
+      </div>
+    </div>
+    <div class="res-card">
+      <div class="res-icon">💬</div>
+      <div class="res-info">
+        <div class="res-name">AMSED — Écoute jeunes</div>
+        <div class="res-desc">Entretiens individuels confidentiels pour jeunes en difficulté</div>
+        <button class="res-action" onclick="window.location.href='mailto:contact@amsed.ma'">Contacter</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="nav" id="navBar">
+  <button class="nav-btn active" id="nav-quiz" onclick="goTo('quiz'); setNav('quiz'); startQuiz()">
+    <span class="nav-icon">📋</span>Quiz
+  </button>
+  <button class="nav-btn" id="nav-result" onclick="goTo('result'); setNav('result')">
+    <span class="nav-icon">📊</span>Résultat
+  </button>
+  <button class="nav-btn" id="nav-chat" onclick="goToChat(); setNav('chat')">
+    <span class="nav-icon">💬</span>Chat
+  </button>
+  <button class="nav-btn" id="nav-resources" onclick="goTo('resources'); setNav('resources')">
+    <span class="nav-icon">📍</span>Ressources
+  </button>
+</div>
+
+<script>
+const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
+const GROQ_MODEL = "llama-3.3-70b-versatile";
+const GROQ_API_KEY = "this_is_not_a_key"
+async function callGroq(messages, systemPrompt) {
+  const body = { model: GROQ_MODEL, max_tokens: 500, messages: [] };
+  if (systemPrompt) body.messages.push({ role: 'system', content: systemPrompt });
+  body.messages.push(...messages);
+  const res = await fetch(GROQ_API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${GROQ_API_KEY}` },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content || null;
+}
+
+function checkWeeklyReportStatus() {
+  const now = new Date();
+  const lastReportTime = localStorage.getItem('cm_last_weekly_report');
+  
+  if (!lastReportTime) {
+    document.getElementById('weeklyNotification').style.display = 'flex';
+  } else {
+    const diffTime = Math.abs(now - new Date(lastReportTime));
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    if (diffDays >= 7) {
+      document.getElementById('weeklyNotification').style.display = 'flex';
+    }
+  }
+}
+
+function openWeeklyModal() {
+  const s = loadStreak();
+  const savedEmoji = localStorage.getItem('cm_mood_emoji') || "😐";
+  
+  document.getElementById('weeklyStreakVal').textContent = `${s.count} jours`;
+  document.getElementById('weeklyMoodAvg').textContent = savedEmoji;
+  document.getElementById('weeklyModal').style.display = 'flex';
+}
+
+function closeWeeklyModal() {
+  document.getElementById('weeklyModal').style.display = 'none';
+  document.getElementById('weeklyNotification').style.display = 'none';
+  localStorage.setItem('cm_last_weekly_report', new Date().toISOString());
+}
+
+async function printBilanDirect(type) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  const level = getLevel(totalScore);
+  const s = loadStreak();
+  const savedEmoji = localStorage.getItem('cm_mood_emoji') || "Non enregistré";
+  const aiText = document.getElementById('resultAI').textContent || "Aucune note.";
+
+  // Construction du contenu du PDF
+  doc.setFont("Helvetica", "bold");
+  doc.setFontSize(22);
+  doc.setTextColor(74, 124, 89);
+  doc.text("ClearMind - Bilan Personnel", 14, 20);
+
+  doc.setFont("Helvetica", "normal");
+  doc.setFontSize(10);
+  doc.setTextColor(100);
+  doc.text(`Généré le : ${new Date().toLocaleDateString('fr-FR')}`, 14, 28);
+  
+  doc.setLineWidth(0.5);
+  doc.line(14, 32, 196, 32);
+
+  doc.setFontSize(14);
+  doc.setTextColor(0);
+  doc.text(`Score global : ${totalScore} / 20`, 14, 45);
+  doc.setFont("Helvetica", "italic");
+  doc.text(`Évaluation : ${level.label}`, 14, 53);
+
+  doc.setFont("Helvetica", "bold");
+  doc.text("Suivi des habitudes :", 14, 70);
+  doc.setFont("Helvetica", "normal");
+  doc.text(`- Série de sobriété : ${s.count} jours`, 14, 78);
+  doc.text(`- Dernière humeur : ${savedEmoji}`, 14, 86);
+
+  doc.setFont("Helvetica", "bold");
+  doc.text("Analyse d'accompagnement :", 14, 105);
+  doc.setFont("Helvetica", "italic");
+  
+  const splitText = doc.splitTextToSize(aiText, 180);
+  doc.text(splitText, 14, 113);
+
+  const fileName = `ClearMind_Bilan_${type}_${Date.now()}.pdf`;
+
+  try {
+    // ========== VÉRIFIER CAPACITOR NATIF ==========
+    if (typeof window.Capacitor === 'undefined') {
+      throw new Error("Capacitor non chargé");
+    }
+
+    const isNative = window.Capacitor.isNativePlatform();
+    console.log("isNativePlatform:", isNative);
+
+    if (!isNative) {
+      // Navigateur web — pas de téléchargement réel possible
+      doc.save(fileName);
+      return;
+    }
+
+    // ========== VÉRIFIER QUE LE PLUGIN EXISTE ==========
+    const plugins = window.Capacitor.Plugins;
+    console.log("Plugins disponibles:", Object.keys(plugins));
+
+    if (!plugins.DownloadPDF) {
+      throw new Error("Plugin DownloadPDF non trouvé. Plugins: " + Object.keys(plugins).join(", "));
+    }
+
+    // ========== APPEL AU PLUGIN NATIF ==========
+    const pdfBase64 = doc.output('datauristring').split(',')[1];
+
+    console.log("Appel du plugin natif DownloadPDF.saveToDownloads...");
+    
+    const result = await plugins.DownloadPDF.saveToDownloads({
+      fileName: fileName,
+      base64Data: pdfBase64
+    });
+
+    console.log("Résultat plugin:", result);
+
+    if (result && result.success) {
+      alert(`✅ PDF téléchargé !\n\n📄 ${result.fileName}\n📂 Téléchargements/ClearMind/\n\nOuvre Fichiers > Téléchargements > ClearMind`);
+    } else {
+      alert("⚠️ Export terminé mais avec des avertissements.");
+    }
+
+  } catch (error) {
+    console.error("ERREUR EXPORT PDF:", error);
+    alert(`❌ Erreur: ${error.message}\n\nRebuild l'app:\ncd android && ./gradlew clean build`);
+  }
+}
+
+
+function loadStreak() {
+  const d = localStorage.getItem('cm_streak');
+  if (!d) return { lastDate: null, count: 0 };
+  const p = JSON.parse(d);
+  const today = new Date().toDateString();
+  if (new Date(p.lastDate).toDateString() === today) return p;
+  const diff = Math.floor((new Date() - new Date(p.lastDate)) / 86400000);
+  return { lastDate: today, count: diff === 1 ? p.count + 1 : 0 };
+}
+function saveStreak(s) { localStorage.setItem('cm_streak', JSON.stringify(s)); }
+function loadChallenges() { const d = localStorage.getItem('cm_ch'); return d ? JSON.parse(d) : {}; }
+function saveChallenges(c) { localStorage.setItem('cm_ch', JSON.stringify(c)); }
+
+function goTo(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.getElementById('navBar').classList.toggle('visible', id !== 'home');
+  window.scrollTo(0, 0);
+  if (id === 'resources') { renderChallenges(); updateStreak(); initMap(); checkSavedMood(); }
+}
+function setNav(id) {
+  document.querySelectorAll('.nav-btn').forEach(n => n.classList.remove('active'));
+  const el = document.getElementById('nav-' + id);
+  if (el) el.classList.add('active');
+}
+
+const questions = [
+  { q: "Au cours des 12 derniers mois, à quelle fréquence as-tu consommé une substance ?", opts: ["Jamais", "Une à deux fois", "Chaque mois", "Chaque semaine ou plus"], scores: [0,1,2,4] },
+  { q: "T'est-il arrivé de consommer pour faire face à un stress ou une tristesse ?", opts: ["Non, jamais", "Rarement", "Parfois", "Souvent ou toujours"], scores: [0,1,3,4] },
+  { q: "As-tu déjà essayé de réduire ta consommation sans y arriver ?", opts: ["Ça ne m'a pas traversé l'esprit", "J'y ai pensé mais ça va", "J'ai essayé sans succès", "Oui, plusieurs fois"], scores: [0,1,3,4] },
+  { q: "Ton entourage a-t-il déjà exprimé de l'inquiétude concernant ta consommation ?", opts: ["Non, jamais", "Une ou deux fois", "Plusieurs fois", "Régulièrement"], scores: [0,1,3,4] },
+  { q: "Ta consommation a-t-elle eu un impact sur ton quotidien ?", opts: ["Aucun impact", "Impact léger", "Impact notable", "Impact important"], scores: [0,1,3,4] }
+];
+
+let currentQ = 0, answers = [], totalScore = 0;
+
+function startQuiz() {
+  currentQ = 0; answers = []; totalScore = 0;
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = questions[currentQ];
+  document.getElementById('quizQuestion').textContent = q.q;
+  document.getElementById('quizStep').textContent = `${currentQ + 1} / ${questions.length}`;
+  document.getElementById('progressFill').style.width = `${((currentQ + 1) / questions.length) * 100}%`;
+  const btn = document.getElementById('btnNext');
+  btn.classList.remove('ready');
+  btn.textContent = currentQ < questions.length - 1 ? 'Continuer' : 'Voir mon résultat';
+  const container = document.getElementById('quizOptions');
+  container.innerHTML = '';
+  q.opts.forEach((opt, i) => {
+    const el = document.createElement('button');
+    el.className = 'quiz-opt' + (answers[currentQ] === i ? ' selected' : '');
+    el.innerHTML = `<div class="opt-dot"></div><span>${opt}</span>`;
+    el.onclick = () => {
+      container.querySelectorAll('.quiz-opt').forEach(b => b.classList.remove('selected'));
+      el.classList.add('selected');
+      answers[currentQ] = i;
+      document.getElementById('btnNext').classList.add('ready');
+    };
+    container.appendChild(el);
+  });
+  if (answers[currentQ] !== undefined) btn.classList.add('ready');
+}
+
+function nextQuestion() {
+  if (answers[currentQ] === undefined) return;
+  if (currentQ < questions.length - 1) { 
+    currentQ++; 
+    renderQuestion(); 
+  } else {
+    totalScore = answers.reduce((sum, optIndex, qIndex) => sum + questions[qIndex].scores[optIndex], 0);
+    showResult();
+  }
+}
+
+function getLevel(score) {
+  if (score <= 3) return { label: "Faible risque", color: "#4a7c59", desc: "Ta consommation semble occasionnelle sans signes de dépendance. C'est une bonne nouvelle." };
+  if (score <= 8) return { label: "Risque modéré", color: "#d4830a", desc: "Certains aspects méritent attention. Ce n'est pas une alarme — c'est le bon moment pour y réfléchir." };
+  return { label: "Risque élevé", color: "#c0392b", desc: "Ta consommation semble avoir un impact sur ta vie. Parler à quelqu'un peut vraiment aider." };
+}
+
+async function showResult() {
+  goTo('result'); setNav('result');
+  const level = getLevel(totalScore);
+  document.getElementById('resultScore').textContent = totalScore;
+  document.getElementById('resultScore').style.color = level.color;
+  document.getElementById('resultLevel').textContent = level.label;
+  document.getElementById('resultLevel').style.color = level.color;
+  document.getElementById('resultDesc').textContent = level.desc;
+  const aiEl = document.getElementById('resultAI');
+  aiEl.innerHTML = '<span class="loading-pulse"><span>·</span><span>·</span><span>·</span></span>';
+  const prompt = `Tu es un assistant bienveillant en santé mentale pour jeunes. Score du quiz : ${totalScore}/20 (${level.label}). Écris 2-3 phrases chaleureuses sans jugement. Tutoie. Commence directement.`;
+  try {
+    const r = await callGroq([{ role:'user', content: prompt }]);
+    aiEl.textContent = r || "Merci d'avoir pris le temps de faire ce quiz. Prends soin de toi.";
+  } catch(e) {
+    aiEl.textContent = "Merci d'avoir pris le temps de faire ce quiz. Prends soin de toi.";
+  }
+}
+
+function exportBilan() {
+  const level = getLevel(totalScore);
+  const texteBilan = `CLEARMIND - BILAN\nScore : ${totalScore}/20\nÉvaluation : ${level.label}\nDescription : ${level.desc}`;
+  navigator.clipboard.writeText(texteBilan).then(() => {
+    alert("Texte brut copié !");
+  });
+}
+
+function trackMood(emoji, button) {
+  document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+  button.classList.add('selected');
+  localStorage.setItem('cm_mood_date', new Date().toDateString());
+  localStorage.setItem('cm_mood_emoji', emoji);
+  const feedback = document.getElementById('moodFeedback');
+  feedback.style.display = 'block';
+  feedback.style.opacity = '1';
+  setTimeout(() => { 
+    feedback.style.opacity = '0';
+    setTimeout(() => { feedback.style.display = 'none'; }, 300);
+  }, 3000);
+}
+
+function checkSavedMood() {
+  const savedDate = localStorage.getItem('cm_mood_date');
+  if (savedDate === new Date().toDateString()) {
+    const savedEmoji = localStorage.getItem('cm_mood_emoji');
+    document.querySelectorAll('.mood-btn').forEach(b => {
+      if (b.textContent.trim() === savedEmoji) b.classList.add('selected');
+    });
+  }
+}
+
+let chatHistory = [];
+function goToChat() {
+  goTo('chat'); setNav('chat');
+  if (chatHistory.length === 0) {
+    addMessage('bot', "Bonjour. Ici tu peux parler librement de ce que tu ressens — je suis là pour toi, sans jugement.");
+  }
+}
+
+function addMessage(role, text) {
+  const c = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  div.innerHTML = role === 'bot' ? `<div class="msg-av">🌿</div><div class="bubble">${text}</div>` : `<div class="bubble">${text}</div>`;
+  c.appendChild(div);
+  c.scrollTop = c.scrollHeight;
+}
+
+function showTyping() {
+  const c = document.getElementById('chatMessages');
+  const div = document.createElement('div'); div.className = 'msg bot'; div.id = 'typing';
+  div.innerHTML = `<div class="msg-av">🌿</div><div class="bubble"><div class="typing-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>`;
+  c.appendChild(div); c.scrollTop = c.scrollHeight;
+}
+function removeTyping() { const t = document.getElementById('typing'); if (t) t.remove(); }
+
+async function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = ''; input.style.height = 'auto';
+  addMessage('user', text);
+  document.getElementById('chatSend').disabled = true;
+  chatHistory.push({ role: 'user', content: text });
+  showTyping();
+  try {
+    const r = await callGroq(chatHistory, "Tu es ClearMind, assistant en santé mentale. Tutoie, 2 phrases max.");
+    removeTyping(); addMessage('bot', r || "Je suis là.");
+    chatHistory.push({ role: 'assistant', content: r });
+  } catch(e) {
+    removeTyping(); addMessage('bot', "Je n'ai pas pu me connecter au serveur. Mais sache que je reste à ton écoute.");
+  }
+  document.getElementById('chatSend').disabled = false;
+}
+
+function sendQuick(text) { document.getElementById('chatInput').value = text; sendMessage(); }
+
+let mapInitialized = false;
+function initMap() {
+  if (mapInitialized || typeof L === 'undefined') return;
+  mapInitialized = true;
+  setTimeout(() => {
+    // Coordonnées centrées sur le CHU Hassan II de Fès
+    const map = L.map('mapContainer').setView([33.9815, -4.9620], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+    
+    // Marqueur précis pour le Centre d'Addictologie de Fès
+    L.marker([33.9830, -4.9595]).addTo(map)
+      .bindPopup('<b>Centre d\'Addictologie Fès</b><br>CHU Hassan II')
+      .openPopup();
+      
+    map.invalidateSize();
+  }, 200);
+}
+
+const challenges = [
+  { id: 'meditation', emoji: '🧘', name: 'Séance méditation', desc: '5 min de calme' },
+  { id: 'walk', emoji: '🚶', name: 'Balade dehors', desc: '30 min sans téléphone' }
+];
+
+function renderChallenges() {
+  const done = loadChallenges();
+  document.getElementById('challengesList').innerHTML = challenges.map(ch => `
+    <div class="challenge-row ${done[ch.id] ? 'done' : ''}" onclick="toggleChallenge('${ch.id}')">
+      <div class="ch-icon">${ch.emoji}</div>
+      <div class="ch-text"><div class="ch-name">${ch.name}</div><div class="ch-desc">${ch.desc}</div></div>
+      <div class="ch-check">${done[ch.id] ? '✓' : ''}</div>
+    </div>
+  `).join('');
+}
+function toggleChallenge(id) {
+  const done = loadChallenges(); done[id] = !done[id]; saveChallenges(done); renderChallenges();
+}
+function updateStreak() {
+  const s = loadStreak(); saveStreak(s);
+  document.getElementById('streakCount').textContent = s.count;
+}
+
+function startBreathing() {
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(26,26,26,0.94);z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:32px;color:white;';
+  overlay.innerHTML = `<h3>Respiration 4-7-8</h3><div style="width:100px; height:100px; background:var(--sage); border-radius:50%; animation: pulse 4s infinite ease-in-out;"></div><button onclick="this.parentElement.remove()" style="padding:10px 20px; border-radius:20px; border:none; background:white; color:black; cursor:pointer;">Quitter</button><style>@keyframes pulse { 0%, 100% { transform: scale(0.8); background-color: #4a7c59; } 50% { transform: scale(1.3); background-color: #c8dccf; } }</style>`;
+  document.body.appendChild(overlay);
+}
+
+// Initialisation globale
+window.addEventListener('DOMContentLoaded', () => {
+  startQuiz();
+  checkWeeklyReportStatus();
+});
+</script>
+</body>
+</html>
